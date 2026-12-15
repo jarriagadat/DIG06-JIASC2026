@@ -1,0 +1,19 @@
+Processing {FF3F75A7-B16F-416f-A1FA-5B8E2CF00422}.slsc ...
+==========================================
+
+Time to read file: 0.028
+
+STAGE: 1
+==========================================
+
+Precomputed bolt/support data.
+
+Time for surface search: 1.13
+
+Time to write results: 0.002
+
+Time for statistics: 0.087
+
+===========================================================
+
+Total time: 1.257

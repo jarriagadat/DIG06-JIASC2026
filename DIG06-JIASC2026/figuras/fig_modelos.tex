@@ -1,0 +1,57 @@
+% Figura: árbol de modelos analizados (TikZ). Requiere \usepackage{tikz} y \usetikzlibrary{arrows.meta}
+\definecolor{cA}{HTML}{8B1E1E}\definecolor{cB1}{HTML}{1F4E79}\definecolor{cB2}{HTML}{4A90C2}
+\definecolor{cB3}{HTML}{E9A23B}\definecolor{cB4}{HTML}{D1495B}\definecolor{cRL}{HTML}{7B5EA7}
+\definecolor{suelo}{HTML}{F2D16B}\definecolor{agua}{HTML}{1F6FD1}
+\begin{tikzpicture}[font=\footnotesize,
+  caja/.style={rounded corners=3pt,line width=0.6pt},
+  flecha/.style={-{Stealth[length=2.2mm]},line width=0.6pt,draw=black!70}]
+% --- talud: #1 x, #2 y, #3 relleno
+\newcommand{\talud}[3]{%
+  \filldraw[fill=#3,draw=black!55,line width=0.6pt] (#1,#2) -- ++(1.6,0) -- ++(0,0.27) -- ++(-0.53,0) -- ++(-0.54,0.26) -- ++(-0.53,0) -- cycle;
+  \fill[blue!55] (#1-0.04,#2+0.57) -- ++(0.07,-0.03) -- ++(-0.07,-0.03) -- cycle;
+  \fill[blue!55] (#1+1.64,#2+0.31) -- ++(-0.07,-0.03) -- ++(0.07,-0.03) -- cycle;
+  \fill[white,draw=black!55,line width=0.3pt] (#1,#2+0.53) circle (0.015) (#1+0.53,#2+0.53) circle (0.015) (#1+1.07,#2+0.27) circle (0.015) (#1+1.6,#2+0.27) circle (0.015);}
+\newcommand{\agua}[2]{%
+  \fill[agua!15] (#1,#2) -- (#1,#2+0.48) -- (#1+0.53,#2+0.45) -- (#1+1.07,#2+0.27) -- (#1+1.6,#2+0.27) -- (#1+1.6,#2) -- cycle;
+  \draw[black!55,line width=0.6pt] (#1,#2) -- ++(1.6,0) -- ++(0,0.27) -- ++(-0.53,0) -- ++(-0.54,0.26) -- ++(-0.53,0) -- cycle;
+  \draw[agua,line width=0.8pt] (#1,#2+0.48) -- (#1+0.53,#2+0.45) -- (#1+1.07,#2+0.27) -- (#1+1.6,#2+0.27);}
+\newcommand{\sismo}[3]{%
+  \draw[-{Stealth[length=1.6mm]},red!75!black,line width=0.9pt] (#1+0.62,#2+0.62) -- ++(0.5,0) node[right,font=\scriptsize,inner sep=1pt]{#3};}
+% ===== columna izquierda =====
+\draw[caja,draw=cA,fill=cA!6] (0,4.45) rectangle (2.75,6.45);
+\talud{0.57}{5.65}{cA!12}
+\node[align=center,text width=2.6cm] at (1.375,5.0) {\textbf{A1, A2}: no drenado,\\ $s_u$ lognormal};
+\draw[caja,draw=cB1,fill=cB1!6] (0,1.75) rectangle (2.75,3.75);
+\talud{0.57}{2.95}{white}
+\node[align=center,text width=2.6cm] at (1.375,2.35) {\textbf{B1}: caso base\\ $c'$, $\phi'$ lognormales,\\ estático};
+\node[font=\scriptsize\bfseries,text=cA] at (1.375,4.2) {Verificación};
+\node[font=\scriptsize\bfseries,text=cB1] at (1.375,1.5) {Escenarios};
+% ===== columna derecha =====
+\foreach \k/\c in {0/cB1,1/cB2,2/cB3,3/cB4,4/cRL}{
+  \pgfmathsetmacro{\yt}{6.45-\k*1.3}
+  \draw[caja,draw=\c,fill=\c!6] (3.3,\yt) rectangle (8.6,\yt-1.1);}
+% iconos
+\talud{3.45}{5.6}{white}
+\talud{3.45}{4.3}{white}\sismo{3.45}{4.3}{$k_h$}
+\talud{3.45}{3.0}{white}\agua{3.45}{3.0}
+\talud{3.45}{1.7}{white}\agua{3.45}{1.7}\sismo{3.45}{1.7}{$k_h$}
+% campo aleatorio
+\begin{scope}
+\clip (3.45,0.4) -- ++(1.6,0) -- ++(0,0.27) -- ++(-0.53,0) -- ++(-0.54,0.26) -- ++(-0.53,0) -- cycle;
+\pgfmathsetseed{17}
+\foreach \i in {0,...,19}{\foreach \j in {0,...,6}{
+  \pgfmathsetmacro{\r}{20+60*rnd}
+  \fill[white!\r!cRL] (3.45+\i*0.08,0.4+\j*0.08) rectangle ++(0.08,0.08);}}
+\end{scope}
+\draw[black!55,line width=0.6pt] (3.45,0.4) -- ++(1.6,0) -- ++(0,0.27) -- ++(-0.53,0) -- ++(-0.54,0.26) -- ++(-0.53,0) -- cycle;
+% textos
+\node[anchor=west,text width=3.35cm] at (5.2,5.9) {\textbf{B1$\rho$}: correlación\\ $\rho_{c'\phi'} = -0.5$};
+\node[anchor=west,text width=3.35cm] at (5.2,4.6) {\textbf{B2a, B2b}: sismo,\\ $k_h = 0.1$ y $0.2$};
+\node[anchor=west,text width=3.35cm] at (5.2,3.3) {\textbf{B3}: nivel freático\\ alto (lluvia)};
+\node[anchor=west,text width=3.35cm] at (5.2,2.0) {\textbf{B4a, B4b}: B3 + sismo,\\ $k_h = 0.1$ y $0.2$};
+\node[anchor=west,text width=3.35cm] at (5.2,0.7) {\textbf{RLEM}: B2b con campos\\ aleatorios, $\theta_x/\theta_y$ =\\ 10/10 y 20/2~m};
+% flechas desde B1
+\foreach \yc in {5.9,4.6,3.3,2.0}{\draw[flecha] (2.75,2.75) -- (3.28,\yc);}
+% B2b -> RLEM
+\draw[flecha,dashed,draw=cRL] (8.6,4.6) -- (8.85,4.6) -- (8.85,0.8) -- (8.62,0.8);
+\end{tikzpicture}

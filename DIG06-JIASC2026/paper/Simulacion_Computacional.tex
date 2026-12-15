@@ -1,0 +1,532 @@
+\documentclass{ieeeaccess}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage{booktabs}
+\usepackage{array}
+\graphicspath{{figuras/}}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\makeatletter
+\def\abstracttitle{{\color{accessblue}\abstractheadfont RESUMEN}\ifjtehm\quad\else\space\fi}
+\def\indextitle{{\color{accessblue}\indexheadfont PALABRAS CLAVE}\ifjtehm\quad\else\space\fi}
+\makeatother
+\begin{document}
+%\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
+\doi{}
+
+% =====================================================================
+
+\title{¿Cuántas simulaciones son suficientes? Análisis probabilístico de la estabilidad de taludes en situaciones extremas}
+\author{\uppercase{Jorge A. Arriagada-Triana}}
+\address{Doctorado en Ingeniería Aplicada a Situaciones Extremas, Universidad de Valparaíso -- Universidad de Tarapacá, Chile. (e-mail: jorge.arriagada@uv.cl)}
+
+\markboth
+{Arriagada-Triana: ¿Cuántas simulaciones son suficientes?}
+{Arriagada-Triana: ¿Cuántas simulaciones son suficientes?}
+
+\begin{abstract}
+En ingeniería geotécnica, la estabilidad de un talud suele evaluarse con el factor de seguridad (FS) determinista. Aunque es la métrica estándar y absorbe implícitamente la incertidumbre del suelo y las cargas, no cuantifica el riesgo: dos taludes con igual FS pueden tener probabilidades de falla ($P_f$) muy distintas. El análisis probabilístico modela las propiedades del suelo como variables aleatorias y estima $P_f$ mediante simulación, pero el número de simulaciones suele fijarse por costumbre. Este trabajo cuantifica cuántas simulaciones se requieren para estimar $P_f$ con 10\,\% de error relativo en el talud de referencia de Griffiths, Huang y Fenton (2009), modelado en Slide2. Tras verificar la cadena de cálculo con una solución exacta, se evalúan cuatro escenarios: estático, sísmico, con nivel freático alto y combinado. En un mismo talud, $P_f$ va de 0.001\,\% a prácticamente 100\,\%, y el número de simulaciones requerido, de menos de 10 a unos 10 millones; una regla fija \textit{a priori} no garantiza la precisión. La ventaja del \textit{Latin Hypercube Sampling} frente a Monte Carlo cae al pasar de una a dos variables aleatorias: reduce la varianza hasta 8\,000 veces con una, pero solo de 2 a 4 veces con dos. Con superficie fija, 10\,000 simulaciones toman cerca de un segundo; con variabilidad espacial, cada una toma 0.28\,s, unas 6\,000 veces más. Se recomienda simular por bloques hasta alcanzar la precisión exigida; para 10\,\% de error relativo bastan unas $100/P_f$ simulaciones (10\,000 si $P_f = 1$\,\%).
+\end{abstract}
+
+\begin{keywords}
+Estabilidad de taludes, probabilidad de falla, Monte Carlo, \emph{Latin Hypercube Sampling}, variabilidad espacial.
+\end{keywords}
+
+\titlepgskip=-15pt
+
+\maketitle
+
+% =====================================================================
+\section{Introducción}
+\label{sec:introduction}
+% =====================================================================
+
+\PARstart{L}{os} taludes en Chile están expuestos a dos acciones extremas: el sismo y la lluvia. El país se ubica sobre una zona de subducción activa y ha sufrido grandes terremotos, como los de 1985 y 2010. En la zona central, las lluvias se concentran en pocos meses de invierno y son mayores en los años de El Niño \cite{montecinos2003}, mientras que desde 2010 una megasequía ha reducido la precipitación anual entre 25 y 45~\%, déficit del cual hasta un cuarto se atribuye al cambio climático \cite{garreaud2017}. Esta alternancia entre años secos y temporales intensos, sumada al sismo, aumenta el riesgo de falla de taludes en zonas urbanas, rurales y en caminos, como ocurre en Valparaíso.
+
+La respuesta de un talud depende del material que lo forma y de su geometría. El material puede ser suelo (arenas, arcillas o mezclas de ellas), roca o una combinación de ambos, y está condicionado por la geología regional y local: estratos, discontinuidades y fallas. La geometría, en particular la altura y la inclinación, puede ser natural o resultar de cortes y rellenos hechos según los requerimientos de un proyecto, y la vegetación también influye en su estabilidad. Los suelos y las rocas están entre los materiales de ingeniería más variables \cite{griffiths2007}: sus propiedades cambian de un punto a otro, incluso dentro de un mismo estrato \cite{lumb1966,phoon1999}. La falla puede ser local y movilizar unos pocos metros cúbicos, o convertirse en deslizamientos y flujos de gran volumen \cite{hungr2014}, como el de Villa Santa Lucía en 2017, que causó 22 víctimas fatales \cite{cabrera2026}. Esta variabilidad del material es la razón de fondo para tratar sus propiedades como variables aleatorias.
+
+La estabilidad de un talud se evalúa normalmente con el factor de seguridad (FS), definido como el cociente entre la resistencia al corte disponible del material y el esfuerzo de corte necesario para el equilibrio. Si FS $>1$ el talud es estable; si FS $<1$, falla, y FS $=1$ corresponde al equilibrio límite. Como las propiedades del suelo y las acciones son inciertas, en el diseño se exige un FS mayor que uno. El FS actúa así como un factor global que cubre de forma implícita todas las fuentes de incertidumbre \cite{griffiths2002}.
+
+Ese margen, sin embargo, no indica cuán probable es la falla: un mismo FS puede corresponder a diseños con confiabilidades distintas \cite{gilbert1997}. Duncan y Buchignani \cite{duncan1973} documentan un talud submarino en la bahía de San Francisco que falló durante su excavación en 1970, a pesar de tener un FS calculado de 1.17. Javankhoshdel \emph{et al.} \cite{javankhoshdel2017} muestran que taludes con FS = 1.5, aceptable en la práctica, pueden tener probabilidades de falla de 20 a 30~\% cuando la resistencia es muy incierta.
+
+El análisis probabilístico de estabilidad reemplaza los parámetros por variables aleatorias y estima la probabilidad de falla $P_f = P(FS < 1)$ mediante simulación \cite{baecher2003}. El estimador más usado es la fracción de simulaciones con FS $<1$, obtenida por Monte Carlo (MC) o por \emph{Latin Hypercube Sampling} (LHS) \cite{mckay1979}. Programas comerciales como Slide2 \cite{rocscience_slide2} implementan ambos métodos y reportan $P_f$ y el índice de confiabilidad $\beta$, pero no la incertidumbre del propio estimador. Esa incertidumbre puede ser grande: el error relativo de $\hat P_f$ crece cuando $P_f$ es pequeña, de modo que el número de simulaciones necesario depende del valor que se busca estimar. Reglas habituales como ``10~000 simulaciones'' son adecuadas para $P_f \approx 1$~\%, pero pueden ser excesivas en escenarios críticos e insuficientes en taludes seguros. En escenarios extremos el problema se agudiza: un sismo o un nivel freático alto cambian $P_f$ en órdenes de magnitud, y con ella el número de simulaciones necesario.
+
+Para estimar $P_f$ existen métodos aproximados y métodos de simulación. Los de primer orden (FOSM y FORM) son rápidos, pero aproximan la forma de la distribución del FS \cite{baecher2003}. La simulación de Monte Carlo no requiere ese supuesto y entrega la distribución completa del FS, pero es poco eficiente cuando $P_f$ es pequeña; para esos casos se han propuesto métodos como \emph{subset simulation} \cite{cao2017}. Cuando además se modela la variabilidad espacial del suelo mediante campos aleatorios, los métodos se denominan RLEM o RFEM, según se combinen con equilibrio límite o con elementos finitos \cite{javankhoshdel2017,griffiths2009}. El número de simulaciones suele fijarse con reglas prácticas, como $N \geq 10/P_f$ \cite{cao2017} o la fórmula de Krahn \cite{krahn2004}, que no indican la precisión que se obtiene. Cao \emph{et al.} \cite{cao2017} señalan, entre los problemas abiertos de la práctica, cómo usar Monte Carlo de forma eficiente y cómo hacer estos análisis accesibles a ingenieros poco familiarizados con la teoría de probabilidades.
+
+Este trabajo aborda el análisis probabilístico de taludes como un problema de simulación computacional, cuya precisión y costo deben cuantificarse. El objetivo general es responder la pregunta \emph{¿cuántas simulaciones bastan para estimar $P_f$ con una precisión dada?} en un talud de referencia, y estudiar cómo depende esa cantidad del escenario de carga (estático, sísmico, hidrológico y combinado), del método de muestreo (MC y LHS) y del costo de cada simulación. Sus aportes son: (i) el número de simulaciones necesario para una precisión dada en un mismo talud bajo cuatro escenarios; (ii) la comparación de MC y LHS mediante réplicas; (iii) la medición del costo de cada simulación en software comercial, con y sin variabilidad espacial, y (iv) una regla práctica para decidir cuándo detener la simulación. Los escenarios se imponen como condiciones dadas, por lo que las probabilidades obtenidas son condicionales al escenario.
+
+Para responder esta pregunta, la Sección~\ref{sec:metodos} presenta el talud, los datos y los métodos de simulación; la Sección~\ref{sec:resultados}, los resultados y su discusión, y la Sección~\ref{sec:conclusiones}, las conclusiones.
+
+% =====================================================================
+\section{Materiales y métodos}
+\label{sec:metodos}
+% =====================================================================
+
+Esta sección describe primero el talud y los datos analizados (materiales) y luego la cadena de métodos, que va de la mecánica del talud a la estimación de $P_f$, de su error y de su costo (métodos).
+
+\subsection{Materiales}
+\label{sec:materiales}
+
+\textbf{Talud de referencia.} Se usa el talud simple de Griffiths \emph{et al.} \cite{griffiths2009} y Javankhoshdel \emph{et al.} \cite{javankhoshdel2017}: altura $H = 10$~m, inclinación 2H:1V ($26.6^\circ$) y factor de profundidad $D = 2$ (estrato de 10~m bajo el pie). El modelo tiene 60~m de ancho, con la cresta entre $x = 0$ y $20$~m y el pie en $x = 40$~m. El peso unitario es $\gamma = 17$~kN/m$^3$, igual al de \cite{javankhoshdel2017}. La Fig.~\ref{fig:benchmark} muestra la geometría y la Fig.~\ref{fig:taludes}, los modelos analizados y cómo se relacionan.
+
+% --- Figura del talud benchmark con cotas: se activa sola cuando exista figuras/talud_benchmark.png
+\IfFileExists{figuras/talud_benchmark.png}{%
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{talud_benchmark.png}
+\caption{Talud de referencia (benchmark): $H = 10$~m, inclinación 2H:1V, $D = 2$. Geometría según \cite{griffiths2009,javankhoshdel2017}.}
+\label{fig:benchmark}
+\end{figure}}{%
+\begin{figure}[t]
+\centering
+\fbox{\parbox{0.9\linewidth}{\centering\vspace{1.2cm}PENDIENTE: talud benchmark con cotas\\ \texttt{figuras/talud\_benchmark.png}\vspace{1.2cm}}}
+\caption{Talud de referencia (benchmark): $H = 10$~m, inclinación 2H:1V, $D = 2$ (pendiente).}
+\label{fig:benchmark}
+\end{figure}}
+
+% --- Árbol de modelos analizados (figuras/fig_modelos.pdf, generado con TikZ)
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_modelos.png}
+\caption{Modelos analizados. El Modelo A verifica la cadena de simulación con una solución exacta. B1 es el caso base del Modelo B, y cada variante modifica una condición: la correlación entre $c'$ y $\phi'$ (B1$\rho$), el sismo (B2), el nivel freático (B3) o ambos (B4). Los análisis RLEM repiten B2b con variabilidad espacial.}
+\label{fig:taludes}
+\end{figure}
+
+\textbf{Modelo A (verificación).} Suelo no drenado ($\phi = 0$) con $s_u$ lognormal de media 43~kPa y COV 0.5, valor en el extremo superior del rango reportado por Phoon y Kulhawy \cite{phoon1999} para $s_u$. Con la media, el FS determinista es 1.494. Se corrieron dos análisis de $N = 1000$ simulaciones: A1 con LHS y A2 con MC.
+
+\textbf{Modelo B (escenarios).} Suelo c$'$--$\phi'$ con $c'$ lognormal (media 3~kPa, COV 0.2, truncada en $[0, 6]$~kPa) y $\phi'$ lognormal (media $30^\circ$, COV 0.1, truncada en $[20^\circ, 40^\circ]$). El COV de $\phi'$ está dentro del rango 0.05--0.15 de \cite{phoon1999}. La media de $c'$ se calibró para que el FS determinista estático fuera $\approx 1.5$. La Tabla~\ref{tab:escenarios} resume los 11 modelos analizados y el estudio en que se usa cada uno. B1$\rho$, B2 y B3 modifican una sola condición respecto del caso base B1; B4 combina el sismo con el nivel freático alto. En B3 y B4 el nivel freático se definió por los puntos (0, 19), (20, 18), (40, 10) y (60, 10)~m, con presión de poros hidrostática bajo la línea piezométrica; representa de forma simplificada el estado más desfavorable tras una lluvia prolongada, sin modelar la infiltración.
+
+\begin{table*}[t]
+\caption{Modelos analizados en Slide2. GM: \emph{Global Minimum} (superficie fija); OS: \emph{Overall Slope} (búsqueda en cada simulación). FS: determinista (Bishop) con los valores medios. $\checkmark$: estudio en que se usa el modelo.}
+\label{tab:escenarios}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccrcccccc}
+\toprule
+Modelo & Condición & Var. aleatorias & Muestreo & $N$ & Superficie & FS & Verif. & Escen. & MC--LHS & Var. esp. \\
+\midrule
+A1 & No drenado, estático & $s_u$ & LHS & 1\,000 & GM & 1.494 & $\checkmark$ & & $\checkmark$ & \\
+A2 & No drenado, estático & $s_u$ & MC & 1\,000 & GM & 1.494 & $\checkmark$ & & $\checkmark$ & \\
+\specialrule{0.03em}{1pt}{1pt}
+B1 & Estático & $c'$, $\phi'$ & LHS & $10^4$; $10^6$ & GM & 1.515 & & $\checkmark$ & & \\
+B1$\rho$ & Estático, $\rho_{c'\phi'} = -0.5$ & $c'$, $\phi'$ & LHS & 10\,000 & GM & 1.515 & & $\checkmark$ & & \\
+B2a & Sismo, $k_h = 0.1$ & $c'$, $\phi'$ & LHS & 10\,000 & GM & 1.215 & & $\checkmark$ & $\checkmark$ & \\
+B2b & Sismo, $k_h = 0.2$ & $c'$, $\phi'$ & LHS & 10\,000 & GM & 1.001 & & $\checkmark$ & $\checkmark$ & \\
+B3 & Nivel freático alto & $c'$, $\phi'$ & LHS & 10\,000 & GM & 0.932 & & $\checkmark$ & $\checkmark$ & \\
+B4a & B3 + sismo, $k_h = 0.1$ & $c'$, $\phi'$ & LHS & 10\,000 & GM & 0.734 & & $\checkmark$ & & \\
+B4b & B3 + sismo, $k_h = 0.2$ & $c'$, $\phi'$ & LHS & 10\,000 & GM & 0.595 & & $\checkmark$ & & \\
+\specialrule{0.03em}{1pt}{1pt}
+RLEM iso. & Isotrópico, $\theta_x = \theta_y = 10$~m & campos $c'$, $\phi'$ & LHS & 1\,000 & OS & 1.001 & & & & $\checkmark$ \\
+RLEM aniso. & Anisotrópico, $\theta_x = 20$~m, $\theta_y = 2$~m & campos $c'$, $\phi'$ & LHS & 1\,000 & OS & 1.001 & & & & $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Datos.} Cada simulación entrega los parámetros muestreados ($s_u$, o $c'$ y $\phi'$) y su FS; estos registros se exportaron de Slide2 a CSV y forman el conjunto de datos: 2\,000 simulaciones del Modelo A, 10\,000 por escenario del Modelo B, $10^6$ en una segunda corrida de B1 y 1\,000 por cada caso con variabilidad espacial.
+
+\subsection{Métodos}
+\label{sec:metodos_sub}
+
+\subsubsection{Factor de seguridad}
+La resistencia al corte sigue el criterio de Mohr--Coulomb en esfuerzos efectivos:
+\begin{equation}
+  \tau_f = c' + \sigma_n' \tan\phi' ,
+  \label{eq:mohr_coulomb}
+\end{equation}
+donde $\sigma_n' = \sigma_n - u$ es el esfuerzo normal efectivo y $u$, la presión de poros. En condición no drenada ($\phi = 0$), $\tau_f = s_u$. El FS se calcula por equilibrio límite con el método de Bishop simplificado \cite{bishop1955}, que satisface el equilibrio de momentos de una masa deslizante circular dividida en dovelas; como control se usa Morgenstern--Price (GLE), que satisface el equilibrio de fuerzas y de momentos \cite{abramson2002}. En Bishop el FS aparece a ambos lados de la ecuación de equilibrio, por lo que se resuelve por iteración de punto fijo; cada simulación es, por lo tanto, la solución de un problema iterativo. En el caso $\phi = 0$ la ecuación se reduce a
+\begin{equation}
+  FS = \frac{\sum_i s_{u,i}\, \ell_i}{\sum_i W_i \sin\alpha_i},
+  \label{eq:bishop_phi0}
+\end{equation}
+donde $\ell_i$, $W_i$ y $\alpha_i$ son la longitud de la base, el peso y la inclinación de la dovela $i$. Para una superficie fija y $s_u$ homogénea, FS es lineal en $s_u$: $FS = k\, s_u$.
+
+El sismo se representa por el método pseudoestático: a cada dovela se aplica una fuerza horizontal $k_h W_i$ dirigida hacia fuera del talud \cite{rocscience_slide2}. Un criterio de uso frecuente fija $k_h \approx 0.5\,\mathrm{PGA}/g$ \cite{hynes1984}; así, $k_h = 0.1$ y $0.2$ corresponden a PGA de 0.2\,g y 0.4\,g. La lluvia se representa por su efecto final, un nivel freático alto que aumenta $u$ y reduce $\sigma_n'$ en la Ec.~\ref{eq:mohr_coulomb}.
+
+\subsubsection{Modelo probabilístico}
+Los parámetros de la Ec.~\ref{eq:mohr_coulomb} son inciertos y se modelan como variables aleatorias. Siguiendo el modelo de Kolmogorov de la teoría de probabilidades \cite{kolmogorov1956,rebolledo2011}, sea $(\Omega,\mathcal{F},\mathbb{P})$ un espacio de probabilidad: $\Omega$ es un conjunto no vacío llamado espacio muestral, $\mathcal{F}$ es una $\sigma$-álgebra de subconjuntos de $\Omega$ que representa la familia de eventos, y $\mathbb{P}$ es una medida de probabilidad definida sobre $\mathcal{F}$. Los parámetros del suelo forman un vector aleatorio $\mathbf{X}:\Omega\to\mathbb{R}^d$ ($s_u$ en el Modelo A; $(c',\phi')$ en el Modelo B), es decir, una función medible cuya ley es la medida imagen $\mathbb{P}_{\mathbf{X}}=\mathbb{P}\circ\mathbf{X}^{-1}$. Las distribuciones marginales y el coeficiente de correlación no determinan por sí solos $\mathbb{P}_{\mathbf{X}}$; se requiere además una estructura de dependencia (cópula). Slide2 genera muestras correlacionadas a partir del coeficiente indicado, pero su documentación no especifica la cópula empleada \cite{rocscience_slide2}; en las muestras de B1$\rho$, la correlación empírica fue $-0.50$ (Pearson) y $-0.52$ (Spearman).
+
+Las marginales se modelan con distribuciones lognormales. Los parámetros $s_u$, $c'$ y $\phi'$ son estrictamente positivos, y una normal con COV elevado genera valores negativos sin sentido físico (con COV 0.5, el 2.3~\% de las muestras). La variabilidad de los suelos naturales se ajusta a distribuciones normales y lognormales desde los primeros estudios estadísticos en geotecnia \cite{lumb1966}, y la lognormal es el modelo usado en el benchmark \cite{griffiths2009,javankhoshdel2017}, aunque es una de varias opciones posibles \cite{griffiths2009}. A diferencia de \cite{griffiths2009}, que asigna la lognormal a $\tan\phi'$, aquí se asigna a $\phi'$, como lo implementa Slide2; con COV 0.1 la diferencia práctica es menor.
+
+Las distribuciones dependen de parámetros $\boldsymbol{\psi}$ (media y desviación estándar de cada propiedad), que aquí se fijan con valores de la literatura. En un marco bayesiano, $\boldsymbol{\psi}$ se actualiza con los ensayos de sitio $\mathcal{D}$ según $p(\boldsymbol{\psi}\mid\mathcal{D})\propto p(\mathcal{D}\mid\boldsymbol{\psi})\,p(\boldsymbol{\psi})$ \cite{cao2017}, y la probabilidad de falla resulta
+\begin{equation}
+  P_f=\int P_f(\boldsymbol{\psi})\,p(\boldsymbol{\psi}\mid\mathcal{D})\,\mathrm{d}\boldsymbol{\psi} .
+  \label{eq:pf_bayes}
+\end{equation}
+Las probabilidades de este trabajo son, por lo tanto, condicionales a $\boldsymbol{\psi}$: corresponden a $P_f(\boldsymbol{\psi})$ y no incluyen la incertidumbre estadística de los parámetros.
+
+\subsubsection{Probabilidad de falla y su estimador}
+Con la función de desempeño $g(\mathbf{X}) = FS(\mathbf{X}) - 1$, la falla es el evento $A=\{\omega\in\Omega : g(\mathbf{X}(\omega))<0\}\in\mathcal{F}$ y su probabilidad es $P_f=\mathbb{P}(A)=\mathbb{E}[\mathbf{1}_A]$. Esta integral no tiene solución cerrada en general, por lo que se estima por simulación. Con $N$ simulaciones, el estimador es
+\begin{equation}
+\hat P_f = \frac{1}{N}\sum_{i=1}^{N} \mathbf{1}\left[FS(\mathbf{x}_i) < 1\right].  \label{eq:pf}
+\end{equation}
+Por la ley fuerte de los grandes números, $\hat P_f \to P_f$ casi seguramente cuando $N\to\infty$ \cite{kolmogorov1956}. Con simulaciones independientes, $N\hat P_f$ es binomial, por lo que
+\begin{equation}
+  \mathrm{Var}(\hat P_f) = \frac{P_f(1-P_f)}{N}, \qquad
+  \mathrm{COV}(\hat P_f) = \sqrt{\frac{1-P_f}{N\,P_f}} .
+  \label{eq:cov}
+\end{equation}
+Despejando, el número de simulaciones necesario para un COV objetivo $\delta$ es
+\begin{equation}
+  N_{req} \approx \frac{1-P_f}{\delta^{2}\,P_f} .
+  \label{eq:nreq}
+\end{equation}
+Para $P_f = 1$~\% y $\delta = 10$~\%, $N_{req} \approx 9\,900$, lo que explica la regla de ``10~000 simulaciones''; para $P_f = 0.1$~\% se requieren $\sim10^5$. Para taludes con consecuencias comparables a las de una presa se ha propuesto una $P_f$ de diseño del orden de $10^{-4}$ \cite{baecher1982}; estimarla con $\delta = 10$~\% exige $N \approx 10^6$ simulaciones.
+
+El intervalo de confianza de $P_f$ se construye con el método de Wilson \cite{wilson1927}, preferible al intervalo normal cuando hay pocas fallas; si no se observa ninguna, el límite superior al 95~\% es $\approx 3.84/N$. Cuando las fallas son escasas, $P_f$ también puede aproximarse con el índice de confiabilidad, $\beta_N = (\mu_{FS}-1)/\sigma_{FS}$ bajo supuesto normal, o
+\begin{equation}
+  \beta_{LN} = \frac{\ln\!\left(\mu_{FS}/\sqrt{1+V_{FS}^2}\right)}{\sqrt{\ln(1+V_{FS}^2)}}
+  \label{eq:betaln}
+\end{equation}
+bajo supuesto lognormal, con $V_{FS} = \sigma_{FS}/\mu_{FS}$. En ambos casos $P_f = \Phi(-\beta)$ si el supuesto se cumple \cite{baecher2003}.
+
+\subsubsection{Monte Carlo y LHS}
+La forma de generar las $N$ simulaciones define el método de muestreo. Sea $F_j$ la función de distribución de la variable $j$ y $u_{ij}$ números aleatorios uniformes en $(0,1)$. MC genera cada simulación de forma independiente por transformada inversa:
+\begin{equation}
+  x_{ij} = F_j^{-1}(u_{ij}), \qquad i = 1,\dots,N .
+  \label{eq:mc}
+\end{equation}
+LHS divide el rango de probabilidad de cada variable en $N$ estratos equiprobables, toma una muestra por estrato y combina aleatoriamente los estratos entre variables \cite{mckay1979}:
+\begin{equation}
+  x_{ij} = F_j^{-1}\!\left(\frac{\pi_j(i) - 1 + u_{ij}}{N}\right),
+  \label{eq:lhs}
+\end{equation}
+donde $\pi_j$ es una permutación aleatoria de $\{1,\dots,N\}$, independiente para cada variable. Ambos métodos tienen el mismo costo por simulación. McKay \emph{et al.} \cite{mckay1979} demostraron que, si la respuesta es monótona en cada variable, la varianza del estimador LHS no supera la de MC. Sin embargo, las simulaciones LHS no son independientes, la Ec.~\ref{eq:cov} deja de ser válida y su varianza debe estimarse con réplicas (Sección~\ref{sec:replicas}).
+
+\subsubsection{Costo computacional}
+El tiempo de un análisis es aproximadamente $T \approx t_s + N\,t_1$, donde $t_s$ es el tiempo de búsqueda de la superficie crítica y $t_1$, el costo de evaluar un FS. Si todas las simulaciones usan la misma superficie, $t_1$ es el costo de resolver la ecuación de Bishop sobre ella; si la superficie se busca en cada simulación, como ocurre con variabilidad espacial, $t_1$ incluye la búsqueda y crece en órdenes de magnitud. Como el error decrece como $N^{-1/2}$ (Ec.~\ref{eq:cov}), reducirlo a la mitad cuadruplica $N$ y el costo.
+
+\subsubsection{Verificación con solución exacta}
+Antes de aplicar esta cadena a los escenarios, se verifica en un caso con solución exacta. Si $s_u$ es lognormal con media $\mu$ y COV $v$, y $FS = k\,s_u$, la probabilidad de falla tiene solución cerrada \cite{griffiths2009}:
+\begin{equation}
+  P_f = \Phi\!\left(\frac{\ln(1/k) - \mu_{\ln}}{\sigma_{\ln}}\right),
+  \label{eq:exacta}
+\end{equation}
+con $\sigma_{\ln}^2 = \ln(1+v^2)$ y $\mu_{\ln} = \ln\mu - \tfrac{1}{2}\sigma_{\ln}^2$. El Modelo A usa esta solución para verificar toda la cadena de simulación y medir el error del estimador contra un valor verdadero.
+
+\subsubsection{Configuración del análisis}
+Todos los análisis se realizaron en Slide2 \cite{rocscience_slide2} con superficies circulares buscadas con \emph{Auto Refine}, 40 dovelas, tolerancia de convergencia de 0.005, Bishop simplificado como método principal, adecuado para superficies circulares \cite{abramson2002}, y GLE/Morgenstern--Price como control.
+El análisis probabilístico se hizo sobre la superficie crítica determinista (opción \emph{Global Minimum}). Se usó una semilla fija (10116), de modo que todos los escenarios del Modelo B comparten las mismas muestras de $(c', \phi')$; las diferencias entre escenarios no se deben, por lo tanto, al ruido de muestreo (números aleatorios comunes). En el Modelo B se usó LHS con $N = 10\,000$; B1, sin fallas con ese $N$, se repitió con $N = 10^6$. Para evaluar el efecto de la variabilidad espacial, el escenario B2b se repitió con $c'$ y $\phi'$ como campos aleatorios lognormales (RLEM), con función de correlación Markoviana (exponencial), en dos casos: un campo isotrópico con $\theta_x = \theta_y = 10$~m ($\theta/H = 1$), como en \cite{griffiths2009,javankhoshdel2017}, y uno anisotrópico con $\theta_x = 20$~m y $\theta_y = 2$~m, representativo de un suelo estratificado, cuya longitud de correlación horizontal suele ser mayor que la vertical \cite{phoon1999}. Este análisis exige la opción \emph{Overall Slope}, que repite la búsqueda de la superficie crítica en cada simulación, y se ejecutó con $N = 1\,000$. Los resultados se procesaron en Python.
+
+\subsubsection{Réplicas: eficiencia de MC frente a LHS}
+\label{sec:replicas}
+Una corrida por método no permite comparar su precisión. Para medir la varianza de $\hat P_f$ se generaron $R = 2000$ réplicas independientes para $N \in \{50, 100, 200, 500, 1000, 2000, 5000\}$ con cada método. En el Modelo A se usó la relación exacta $FS = k\,s_u$, con $k$ obtenido de los resultados de Slide2 (desviación estándar de $FS/s_u$ del orden de $10^{-8}$). En los escenarios B2a, B2b y B3 se ajustó a los 10~000 resultados de Slide2 un sustituto polinomial $FS \approx b_0 + b_1 c' + b_2 \tan\phi' + b_3 c'\tan\phi' + b_4 c'^2$, con $R^2 > 0.9999$. Para $P_f$ solo importa la frontera FS = 1: el sustituto clasifica igual que Slide2 todas las simulaciones de B2a y difiere en 6 de B2b y 1 de B3, todas con FS de Slide2 entre 0.99995 y 1, dentro de su tolerancia de convergencia; el efecto neto ($-0.06$~pp en B2b) es un octavo de la desviación estándar de MC con $N = 10\,000$. La eficiencia se mide con el cociente $\mathrm{Var}_{MC}(\hat P_f)/\mathrm{Var}_{LHS}(\hat P_f)$, que equivale al factor de ahorro de muestras de LHS.
+
+% =====================================================================
+\section{Resultados y discusión}
+\label{sec:resultados}
+% =====================================================================
+
+\subsection{Métricas de desempeño}
+Los experimentos se evalúan con las métricas de la Tabla~\ref{tab:metricas}.
+
+\begin{table}[t]
+\caption{Métricas de desempeño utilizadas.}
+\label{tab:metricas}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.8cm}}
+\toprule
+Métrica & Definición & Qué mide \\
+\midrule
+Error frente a la solución exacta & $\hat P_f - P_f$ (Modelo A, Ec.~\ref{eq:exacta}) & Sesgo y verificación de la cadena \\
+COV del estimador & Ec.~\ref{eq:cov} & Precisión relativa de $\hat P_f$ \\
+Intervalo de Wilson al 95~\% & \cite{wilson1927} & Incertidumbre de $\hat P_f$, incluso con pocas fallas \\
+$N_{req}$ & Ec.~\ref{eq:nreq}, $\delta = 10$~\% & Simulaciones necesarias \\
+$\mathrm{Var}_{MC}/\mathrm{Var}_{LHS}$ & $R = 2000$ réplicas (Sección~\ref{sec:replicas}) & Eficiencia de LHS frente a MC \\
+Costo por simulación & $t_p/N$ & Costo computacional \\
+$\Phi(-\beta)$ frente a $\hat P_f$ & Ec.~\ref{eq:betaln} & Validez de la aproximación por $\beta$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Estudio descriptivo de los datos}
+Antes de estimar $P_f$, se describen las distribuciones del FS y de los parámetros simulados. Los modelos A y B1 tienen prácticamente el mismo FS determinista (1.494 y 1.515), pero $P_f = 27$~\% en A y en B1 no se observó ninguna falla en 10~000 simulaciones (FS mínimo 1.049); con $10^6$ se observaron 10 ($\hat P_f = 10^{-5}$, FS mínimo 0.962). La diferencia se explica por la dispersión de la resistencia: COV 0.5 en $s_u$ frente a 0.2 y 0.1 en $c'$ y $\phi'$. El FS determinista no distingue estos dos casos; $P_f$ sí.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{B_ridgeline_FS.png}
+\caption{Distribución del FS (Bishop; densidad normalizada) en los escenarios del Modelo B (LHS, $N = 10\,000$) y en B2b con RLEM ($N = 1\,000$). En color intenso, FS $< 1$; a la derecha, $\hat P_f$.}
+\label{fig:hist}
+\end{figure}
+
+En la Fig.~\ref{fig:hist}, FS = 1 cae en la cola inferior de la distribución en B1 y B2a, cerca de su centro en B2b y B3, y bajo casi toda ella en B4. Esta posición explica las diferencias de $P_f$ y, con RLEM, el efecto de la variabilidad espacial (Sección~\ref{sec:discusion}).
+
+La Fig.~\ref{fig:scatter} muestra las simulaciones en el plano $c'$--$\phi'$. Como todos los escenarios usan las mismas muestras, lo único que cambia es la frontera FS = 1, que es prácticamente una recta y se desplaza hacia combinaciones más resistentes al pasar de B1 a B4b. En B1 queda fuera de la nube de simulaciones y ninguna falla; en B4 queda por encima de ella y casi todas fallan. En B3 la frontera es algo menos inclinada ($-1.7^\circ$/kPa frente a $-2.1^\circ$/kPa en B2a), lo que indica que la contribución relativa de $c'$ a la variabilidad del FS disminuye cuando el nivel freático es alto.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{B_scatter_c_phi_6.png}
+\caption{Simulaciones LHS en el plano $c'$--$\phi'$ para los seis escenarios del Modelo B ($N = 10\,000$, mismas muestras en todos). En gris, simulaciones con FS $\geq 1$; en color, con FS $<1$.}
+\label{fig:scatter}
+\end{figure}
+
+\subsection{Estudios de simulación}
+\subsubsection{Verificación con la solución exacta (Modelo A)}
+La ecuación~\eqref{eq:exacta} entrega $P_f = 26.95$~\%. Slide2 con LHS (A1) estima 26.90~\% (IC Wilson 95~\%: [24.2, 29.7]~\%) y con MC (A2), 25.80~\% ([23.2, 28.6]~\%). Ambos intervalos contienen el valor exacto, lo que verifica la cadena Slide2--CSV--análisis. La Fig.~\ref{fig:A1} muestra que el histograma de FS reproduce la distribución lognormal exacta y que ambas estimaciones convergen dentro de la banda teórica de MC. La Fig.~\ref{fig:A1A2_slide2} muestra ambos análisis en Slide2: el FS determinista es idéntico y solo cambia la estimación probabilística.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{CASOS_A1A2.png}
+\caption{Modelo A en Slide2 (talud benchmark no drenado, $s_u$ lognormal, $N = 1000$). Arriba: A1 con LHS; abajo: A2 con MC. Los colores muestran el FS de las superficies evaluadas y los puntos, los centros evaluados por la búsqueda. La superficie crítica determinista es la misma en ambos casos (FS = 1.494 con Bishop y 1.495 con Morgenstern--Price). LHS estima $P_f = 26.90$~\% ($\overline{FS} = 1.494$; $\beta_{LN} = 0.619$) y MC, $P_f = 25.80$~\% ($\overline{FS} = 1.507$; $\beta_{LN} = 0.649$), frente al valor exacto de 26.95~\%.}
+\label{fig:A1A2_slide2}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{A1_histograma_FS.png}\hfill
+\includegraphics[width=0.50\textwidth]{A1_A2_convergencia_MC_vs_LHS2.png}
+\caption{Modelo A ($N = 1000$). Izquierda: histograma del FS (A1, LHS) frente a la lognormal exacta; en rojo, simulaciones con FS $<1$. Derecha: $\hat P_f(n)$ acumulada de A1 (LHS) y A2 (MC) con la banda teórica de MC al 95~\% en torno al valor exacto; la línea punteada marca $N_{req} \approx 270$ (Ec.~\ref{eq:nreq}). Nota: los primeros $n < N$ puntos de una muestra LHS no forman un LHS, por lo que esta curva no compara la eficiencia de los métodos (ver Sección~\ref{sec:mclhs}).}
+\label{fig:A1}
+\end{figure*}
+
+\subsubsection{Escenarios extremos (Modelo B)}
+La Tabla~\ref{tab:resultadosB} resume los resultados de los escenarios.
+
+\begin{table}[t]
+\caption{Resultados del Modelo B (LHS, $N = 10\,000$; B1 también con $N = 10^6$). IC: intervalo de Wilson al 95~\%. $N_{req}$: simulaciones necesarias para COV($\hat P_f$) = 10~\% (Ec.~\ref{eq:nreq}).}
+\label{tab:resultadosB}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+Esc. & $\hat P_f$ (\%) & IC 95~\% (\%) & $\beta_{LN}$ [$\Phi(-\beta_{LN})$] & $N_{req}$ \\
+\midrule
+B1   & 0 & [0, 0.04] & 3.85 [$6\times10^{-5}$] & $>2.6\times10^{5}$ \\
+B1 ($10^6$) & 0.001 & [0.0005, 0.0018] & 3.88 [$5\times10^{-5}$] & $\approx 10^{7}$ \\
+B1$\rho$ & 0 & [0, 0.04] & 4.55 [$3\times10^{-6}$] & $>2.6\times10^{5}$ \\
+B2a  & 3.19 & [2.86, 3.55] & 1.82 [3.5~\%] & $\approx 3\,000$ \\
+B2b  & 50.81 & [49.83, 51.79] & $-0.01$ [50.5~\%] & $\approx 100$ \\
+B3   & 76.08 & [75.23, 76.91] & $-0.70$ [75.7~\%] & $\approx 30$ \\
+B4a  & 99.88 & [99.79, 99.93] & $-2.97$ [99.8~\%] & $<10$ \\
+B4b  & 100 & [99.96, 100] & $-4.96$ [$>99.99$~\%] & $<10$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tres observaciones se desprenden de la Tabla~\ref{tab:resultadosB}:
+
+\begin{enumerate}
+\item \textbf{El escenario decide cuántas simulaciones bastan.} En el mismo talud, $N_{req}$ varía en seis órdenes de magnitud (Fig.~\ref{fig:nreq}). Los escenarios extremos son los más \emph{baratos} de estimar, y el talud estático, el más caro. En el escenario combinado la falla es prácticamente segura: en B4a solo 12 de las 10\,000 simulaciones resultaron estables, y en B4b, ninguna. Si interesara la confiabilidad $1-P_f$, B4a sería el caso simétrico de B1: con 12 simulaciones estables, el COV de su estimador es de 29~\%. Con $N = 10\,000$, la estimación de $P_f$ es más que suficiente de B2a a B4b, pero insuficiente en B1: con $10^6$ simulaciones se observaron 10 fallas, con un COV del estimador de 32~\%, y llegar a 10~\% exigiría unas $10^7$.
+\item \textbf{La correlación negativa entre $c'$ y $\phi'$ es favorable.} Con $\rho = -0.5$, la desviación estándar del FS baja de 0.163 a 0.139, en coherencia con la aproximación de primer orden, donde el término $2\rho\,\sigma_{c'}\sigma_{\phi'}\,\partial FS/\partial c'\,\partial FS/\partial\phi'$ resta cuando $\rho < 0$. Ignorar esta correlación es conservador.
+\item \textbf{Con presión de poros el método de equilibrio límite importa.} Bishop y GLE coinciden en los escenarios sin agua (diferencia $<1$ punto porcentual), pero en B3 difieren en 5.7 puntos (76.1~\% frente a 70.4~\%), muy por encima del intervalo de confianza del estimador.
+\end{enumerate}
+
+La Fig.~\ref{fig:convB} muestra la evolución de los estadísticos del FS y de $\hat P_f(n)$, calculados con las primeras $n$ simulaciones de cada escenario; es la convergencia casi segura que garantiza la ley fuerte de los grandes números. La media y la desviación estándar del FS se estabilizan con unos cientos de simulaciones en todos los escenarios, mientras que el FS mínimo sigue bajando a medida que aparecen valores más extremos de la cola. $\hat P_f$, en cambio, converge según su propio valor: rápido en B2b, B3 y B4, lento en B2a, y en B1 permanece en cero. A diferencia de la banda teórica del Modelo A, el intervalo de Wilson no requiere conocer el valor exacto y puede construirse en cualquier análisis. Su ancho decrece como $1/\sqrt{n}$. En términos absolutos, la banda de B2b es más ancha que la de B2a ($\pm1.0$ frente a $\pm0.35$ puntos porcentuales con $n = 10\,000$), pero en términos relativos es al revés ($\pm2$~\% frente a $\pm11$~\%): el criterio de convergencia debe ser relativo y no visual.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{B_convergencia_4paneles.png}
+\caption{Convergencia en los escenarios del Modelo B (LHS, $N = 10\,000$, Bishop), calculada con las primeras $n$ simulaciones: (a) media, (b) desviación estándar y (c) mínimo del FS; (d) $\hat P_f(n)$ con el intervalo de Wilson al 95~\%; a la derecha, el valor final de cada escenario. B4a y B4b quedan cerca de 100~\% porque su FS determinista es menor que 1. Todos los escenarios comparten las muestras de $(c',\phi')$, por lo que los saltos coinciden en $n$. Se omite B1$\rho$. Los primeros $n < N$ puntos de una muestra LHS no forman un LHS, por lo que la figura ilustra la convergencia, pero no mide la eficiencia del método.}
+\label{fig:convB}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{B_N_requerido4.png}
+\caption{Simulaciones necesarias para un COV($\hat P_f$) de 10~\% (barras, Ec.~\ref{eq:nreq}) frente a las usadas (marca negra). B1: corrida de $10^6$; B1$\rho$: cota inferior (0 fallas en $10^4$); se omite B4b ($\hat P_f = 100$~\%).}
+\label{fig:nreq}
+\end{figure}
+
+\paragraph*{Índice de confiabilidad} Slide2 reporta $\beta_N$ y $\beta_{LN}$ a partir de la media y la desviación estándar del FS simulado (Ec.~\ref{eq:betaln}). En los tres escenarios con fallas observadas, $\Phi(-\beta_{LN})$ reproduce la $\hat P_f$ contada mejor que $\Phi(-\beta_N)$ (B2a: 3.5~\% frente a 4.5~\%; B3: 75.7~\% frente a 74.7~\%; observado 3.2~\% y 76.1~\%), lo que indica que el FS se aproxima mejor por una lognormal, coherente con parámetros lognormales y positivos. En el Modelo A el FS es exactamente lognormal y $\beta_{LN} = 0.62$ entrega 26.8~\%, frente a 26.95~\% exacto. B1 con $10^6$ simulaciones contrasta ambas aproximaciones en la cola: se observaron 10 fallas ($\hat P_f = 1.0\times10^{-5}$; IC 95~\%: [0.5, 1.8]$\times10^{-5}$), mientras que $\beta_{LN} = 3.88$ predice $5\times10^{-5}$ y $\beta_N = 3.20$, $7\times10^{-4}$. La lognormal se acerca más, pero ambas sobreestiman $P_f$, 5 y 68 veces: en la cola inferior el FS no sigue la distribución supuesta. Así, $\beta$ da una cota conservadora del orden de magnitud, pero no reemplaza a la simulación en el rango de la $P_f$ de diseño de $10^{-4}$ propuesta para taludes \cite{baecher1982}.
+
+Para este suelo de baja cohesión y el nivel freático adoptado, B3 resultó más desfavorable que B2b, y B4 llevó $P_f$ a 99.9 y 100~\%; este resultado no debe generalizarse sin un análisis de sensibilidad.
+
+\subsubsection{Eficiencia de MC frente a LHS}
+\label{sec:mclhs}
+La Fig.~\ref{fig:mclhs} resume las réplicas. En todos los casos, la desviación estándar empírica de MC coincide con la Ec.~\eqref{eq:cov}, por lo que la varianza de MC puede calcularse sin simularla. LHS reduce la varianza en todos los casos, pero la magnitud depende de la dimensión del problema (Tabla~\ref{tab:razon}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.5\textwidth]{MC_vs_LHS_dispersion3.png}
+\caption{Desviación estándar de $\hat P_f$ en función de $N$ ($R = 2000$ réplicas) en A, B2a, B2b y B3 (B1 no tiene fallas y en B4 $P_f \approx 100$~\%). Línea discontinua: MC teórico (Ec.~\ref{eq:cov}).}
+\label{fig:mclhs}
+\end{figure}
+
+\begin{table}[t]
+\caption{Cociente de varianzas $\mathrm{Var}_{MC}/\mathrm{Var}_{LHS}$ del estimador $\hat P_f$.}
+\label{tab:razon}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Caso & Variables aleatorias & $\mathrm{Var}_{MC}/\mathrm{Var}_{LHS}$ \\
+\midrule
+A    & 1 ($s_u$) & 38 ($N=50$) a $\sim\!8\,000$ ($N=2000$) \\
+B2a  & 2 ($c'$, $\phi'$) & 1.8 -- 2.1 \\
+B2b  & 2 & 3.6 -- 4.0 \\
+B3   & 2 & 3.6 -- 4.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con una sola variable, LHS estratifica directamente la variable que decide la falla y el estimador casi no varía: con $N = 1000$, su desviación estándar es 0.05 puntos porcentuales frente a 1.39 de MC. Los resultados de Slide2 son consistentes con estas distribuciones: A1 cae a 0.05 puntos del valor exacto y A2 a 1.15 puntos ($0.8\sigma$ de MC). Con dos variables, la frontera de falla es oblicua respecto de los ejes y la estratificación marginal es menos eficaz: 1000 muestras LHS equivalen a unas 2000--4000 de MC. Esto sugiere que la ventaja de LHS disminuirá aún más en problemas de alta dimensión, como los campos aleatorios de variabilidad espacial.
+
+En consecuencia, la Ec.~\eqref{eq:nreq} entrega una \emph{cota conservadora} del número de simulaciones necesario cuando se usa LHS.
+
+\paragraph*{Comparación con reglas de tamaño de muestra} En la práctica se usan reglas que fijan $N$ a priori. La regla $N \geq 10/P_f$ \cite{cao2017} asegura el orden de magnitud de $P_f$, pero no una precisión dada: con la Ec.~\ref{eq:cov}, deja un COV del estimador de $\sqrt{(1-P_f)/10} \approx 32$~\%. Para un COV de 10~\% se necesitan del orden de $100/P_f$ simulaciones. Krahn \cite{krahn2004} propone $N = \left[d^2/\left(4(1-\varepsilon)^2\right)\right]^m$, donde $d$ es la desviación normal estándar asociada al nivel de confianza $\varepsilon$ y $m$ es el número de variables aleatorias.
+Esta regla crece geométricamente con $m$ pero no depende de $P_f$: para $\varepsilon = 0.95$ ($d = 1.96$) y $m = 2$ entrega $N \approx 1.5\times10^5$ en todos los escenarios del Modelo B. Los resultados de este trabajo muestran que, con las mismas dos variables, el número necesario para un COV del estimador de 10~\% varía entre $\sim$30 y unos $10^7$ según el escenario. La regla resulta así excesiva en los escenarios extremos e insuficiente en el estático: la precisión del estimador depende de $P_f$, y no solo de la dimensión del problema.
+
+\subsubsection{Costo computacional}
+La Tabla~\ref{tab:tiempos} resume los tiempos de cálculo registrados por Slide2 en cada análisis, en un computador portátil. Con superficie fija, la búsqueda determinista de la superficie crítica toma entre 1.1 y 1.7~s y domina el tiempo total, mientras que la etapa probabilística toma entre 0.1 y 1.0~s, incluso con $N = 10\,000$, porque con la opción \emph{Global Minimum} cada simulación se evalúa sobre la misma superficie, sin repetir la búsqueda.
+
+\begin{table}[t]
+\caption{Tiempos de cálculo registrados por Slide2. $t_s$: búsqueda de la superficie crítica; $t_p$: análisis probabilístico; $t_p/N$: costo por simulación. RLEM: B2b con variabilidad espacial (\emph{Overall Slope}).}
+\label{tab:tiempos}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+Modelo & $N$ & $t_s$ (s) & $t_p$ (s) & Total (s) & $t_p/N$ ($\mu$s) \\
+\midrule
+A1 (LHS) & 1\,000 & 1.13 & 0.09 & 1.26 & 87 \\
+A2 (MC)  & 1\,000 & 1.12 & 0.09 & 1.24 & 87 \\
+B1       & 10\,000 & 1.36 & 0.55 & 1.94 & 55 \\
+B1       & $10^6$ & 1.36 & 78.6 & 80.0 & 79 \\
+B1$\rho$ & 10\,000 & 1.27 & 0.36 & 1.66 & 36 \\
+B2a      & 10\,000 & 1.56 & 0.47 & 2.07 & 47 \\
+B2b      & 10\,000 & 1.33 & 0.61 & 1.97 & 61 \\
+B3       & 10\,000 & 1.26 & 0.52 & 1.82 & 52 \\
+B4a      & 10\,000 & 1.40 & 0.57 & 2.00 & 57 \\
+B4b      & 10\,000 & 1.70 & 1.04 & 2.78 & 104 \\
+RLEM isotrópico   & 1\,000 & 1.72 & 278.6 & 280.3 & 278\,600 \\
+RLEM anisotrópico & 1\,000 & 1.44 & 282.3 & 283.8 & 282\,300 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El costo de alcanzar una precisión dada es aproximadamente $N_{req}\,(t_p/N)$. En B1, $10^6$ simulaciones tomaron 80~s (79~$\mu$s cada una), y las $\sim10^7$ necesarias para un COV de 10~\% tomarían unos 13~min. No se corrieron, porque $10^6$ ya permite contrastar las aproximaciones por $\beta$ y llegar a un COV de 10~\% no cambia las conclusiones. Con \emph{Global Minimum}, por lo tanto, el límite práctico no es el tiempo de cálculo sino saber cuántas simulaciones pedir. Con variabilidad espacial la situación cambia: cada simulación repite la búsqueda de la superficie y tomó 0.28~s, unas 6\,000 veces más. A ese costo, las $\sim10^7$ simulaciones que requeriría un escenario como B1 tomarían cerca de un mes, y el número de simulaciones pasa a ser una restricción real.
+
+\subsubsection{Fuentes de error e incertidumbre}
+La Tabla~\ref{tab:errores} reúne las fuentes de error, cuantificadas o no. El error de muestreo es el único que disminuye al aumentar $N$; las demás fuentes dependen de decisiones de modelación y no se reducen con más simulaciones. En A2, una simulación GLE no convergió (FS $= -108$) y Slide2 la exportó como falla.
+
+\begin{table}[t]
+\caption{Fuentes de error e incertidumbre en la estimación de $P_f$.}
+\label{tab:errores}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.6cm}}
+\toprule
+Fuente & Cómo se cuantificó & Magnitud \\
+\midrule
+Muestreo ($N$ finito) & IC de Wilson y COV del estimador & $\pm$0.35 a $\pm$1.0~pp con $N = 10^4$ \\
+Error frente al valor verdadero & Solución exacta (Modelo A) & $-0.05$~pp \\
+Método de muestreo & 2\,000 réplicas MC y LHS & Var$_{MC}$/Var$_{LHS}$ de 1.8 a $\sim$8\,000 \\
+Método de equilibrio límite & Bishop frente a Morgenstern--Price & 0.3 a 5.7~pp \\
+Distribución del FS & $\beta_N$ y $\beta_{LN}$ frente a $N = 10^6$ & $\times5$ y $\times68$ en B1 \\
+Variabilidad espacial & B2b con RLEM ($N = 1\,000$; Tabla~\ref{tab:rlem}) & $+4$ a $+9$~pp en B2b \\
+No convergencia & Revisión de FS $\leq 0$ & 1 de 1\,000 en A2 (GLE) \\
+Parámetros de entrada ($\boldsymbol{\psi}$) & No cuantificado; $P_f$ condicional a $\boldsymbol{\psi}$ (Ec.~\ref{eq:pf_bayes}) & COV supuestos y nivel freático \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Efecto de la variabilidad espacial en B2b (RLEM, función de correlación Markoviana). IC: intervalo de Wilson al 95~\%.}
+\label{tab:rlem}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+Caso & $\theta_x/\theta_y$ (m) & $N$ & $\hat P_f$ (\%) & IC 95~\% (\%) & $\mu_{FS}$ & $\sigma_{FS}$ \\
+\midrule
+Homogéneo    & $\infty$ & 10\,000 & 50.8 & [49.8, 51.8] & 1.004 & 0.106 \\
+Isotrópico   & 10/10 & 1\,000 & 54.7 & [51.6, 57.8] & 0.994 & 0.056 \\
+Anisotrópico & 20/2  & 1\,000 & 59.5 & [56.4, 62.5] & 0.991 & 0.043 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph*{Variabilidad espacial}
+Un campo aleatorio es un proceso estocástico indexado por el espacio: una aplicación $X:D\times\Omega\to\mathbb{R}$, con $D\subset\mathbb{R}^2$ el dominio del talud, tal que $\omega\mapsto X(\mathbf{s},\omega)$ es medible para cada $\mathbf{s}\in D$ \cite{rebolledo2011}. Los escenarios B1 a B4 corresponden al caso degenerado $X(\mathbf{s},\omega)=X(\omega)$, en que cada simulación usa un suelo homogéneo, lo que equivale a una longitud de correlación infinita. En ese caso, evaluar todas las simulaciones sobre una sola superficie crítica es apropiado \cite{cao2017}. Con longitudes de correlación finitas, la superficie crítica varía entre simulaciones. La Tabla~\ref{tab:rlem} compara B2b con suelo homogéneo y con dos campos aleatorios. En ambos campos, la desviación estándar del FS se reduce a la mitad o menos, porque la resistencia se promedia a lo largo de la superficie, y la media baja levemente, porque la búsqueda encuentra en cada simulación el camino más débil. Como en B2b el FS medio está cerca de 1, el efecto neto lo resume la aproximación normal $P_f \approx \Phi[(1-\mu_{FS})/\sigma_{FS}]$: si $\mu_{FS} < 1$, reducir $\sigma_{FS}$ aumenta $P_f$. Así, $P_f$ sube de 50.8 a 54.7~\% con el campo isotrópico y a 59.5~\% con el anisotrópico, cuyas capas delgadas promedian más la resistencia; ambas diferencias son significativas frente al caso homogéneo ($z = 2.4$ y $5.3$). Una corrida exploratoria con $N = 100$ había estimado 61~\% para el campo isotrópico, con un intervalo de [51, 70]~\%: con pocas simulaciones, un efecto real pero pequeño puede parecer mucho mayor.
+
+\subsection{Discusión}
+\label{sec:discusion}
+\textbf{Lectura de las $P_f$ pequeñas.} La $P_f \approx 10^{-5}$ de B1 no es la probabilidad real de falla del talud: es condicional a los parámetros $\boldsymbol{\psi}$ (Ec.~\ref{eq:pf_bayes}), y las aproximaciones por $\beta$ la sobreestiman entre 5 y 68 veces. Su valor es relativo: sirve para comparar escenarios o diseños analizados con el mismo modelo.
+
+\textbf{Conservador o no conservador.} Al tratar $c'$ y $\phi'$ como variables únicas para todo el talud, el modelo sobreestima la varianza del FS. Si FS = 1 cae en la cola inferior de la distribución, como en B1 y B2a, esto sobreestima $P_f$ y el resultado es conservador; si cae cerca del centro, como en B2b y B3, puede subestimarla \cite{cao2017,griffiths2009}. El análisis RLEM de B2b confirma el segundo caso: con variabilidad espacial, $P_f$ subió de 51~\% a 55--60~\%, más con el campo anisotrópico. Los escenarios extremos, que son los más baratos de estimar con suelo homogéneo, son también aquellos en que la variabilidad espacial puede cambiar más el resultado, y donde cada simulación cuesta miles de veces más.
+
+\textbf{Regla de parada.} Los resultados sugieren no fijar $N$ de antemano. Una alternativa práctica es simular en bloques independientes, calcular después de cada bloque el COV de $\hat P_f$ y el intervalo de Wilson, y detenerse cuando el COV baja de la precisión exigida o cuando el límite superior del intervalo queda bajo la $P_f$ admisible. Con MC, el COV se obtiene de la Ec.~\ref{eq:cov}. Con LHS, los bloques forman un LHS replicado: la Ec.~\ref{eq:cov} es una cota conservadora (Sección~\ref{sec:mclhs}) y, con unos 10 bloques o más, la varianza de $\hat P_f$ puede estimarse como $s_b^2/K$, con $s_b^2$ la varianza entre los $K$ bloques. Detenerse según el propio resultado introduce un sesgo. En 20\,000 repeticiones de la regla con MC (bloques de 1\,000, COV objetivo de 10~\%, $P_f$ entre $10^{-3}$ y 0.76), el sesgo relativo de $\hat P_f$ fue de $+1$~\% como máximo y el COV obtenido no superó 10.3~\%. Con ese objetivo, la regla se detiene con unas 100 fallas, por lo que no requiere un mínimo adicional.
+
+% =====================================================================
+\section{Conclusiones}
+\label{sec:conclusiones}
+% =====================================================================
+
+La pregunta del título no tiene un número como respuesta: las simulaciones necesarias dependen de $P_f$, del método de muestreo y del costo de cada simulación. Los cuatro estudios de este trabajo permiten precisarlo:
+
+\begin{enumerate}
+\item \textbf{Verificación.} El procedimiento Slide2--CSV--análisis reproduce la solución exacta del caso no drenado con un error de 0.05 puntos porcentuales. Dos taludes con el mismo FS ($\approx 1.5$) presentan $P_f$ de 27~\% y 0.001~\%: el FS determinista no mide el riesgo.
+\item \textbf{Escenarios.} En un mismo talud, las simulaciones necesarias para un COV del estimador de 10~\% van de menos de 10 en el escenario combinado a unas $10^7$ en el estático. Las reglas que fijan $N$ a priori (10\,000, $10/P_f$ o Krahn) no capturan esta variación. Se recomienda simular por bloques hasta que el COV baje de la precisión exigida; para 10~\%, esto equivale a unas 100 fallas y unas $100/P_f$ simulaciones.
+\item \textbf{Muestreo.} LHS nunca fue menos preciso que MC, pero su ventaja cae de un factor de miles con una variable a uno de 2 a 4 con dos. La Ec.~\ref{eq:nreq} es, por lo tanto, una cota conservadora para LHS.
+\item \textbf{Modelo y costo.} Varias decisiones de modelación pesan más que el error de muestreo: con presión de poros, Bishop y GLE difieren en hasta 5.7 puntos, y las aproximaciones por $\beta$ sobreestiman la $P_f$ de B1 entre 5 y 68 veces. Con superficie fija, 10\,000 simulaciones toman alrededor de un segundo; con variabilidad espacial, cada simulación toma 0.28~s y $P_f$ sube de 51~\% a 55--60~\% en B2b.
+\end{enumerate}
+
+\textbf{Limitaciones.} Se analizó un solo talud y un solo suelo; los parámetros $\boldsymbol{\psi}$ provienen de la literatura, por lo que las $P_f$ son condicionales a ellos; el nivel freático se impuso sin modelar la infiltración; el análisis es bidimensional, lo que supone una correlación perfecta fuera del plano, y la cópula que usa Slide2 no está documentada.
+
+\textbf{Trabajo futuro.} (i) Estimar $P_f$ pequeñas con técnicas de reducción de varianza para eventos raros, como \emph{subset simulation}; (ii) ampliar el análisis de variabilidad espacial a más longitudes de correlación y compararlo con RFEM; (iii) actualizar $\boldsymbol{\psi}$ con datos de sitio en un marco bayesiano; (iv) construir la curva de fragilidad $P(F\,|\,k_h)$ e integrarla con la amenaza sísmica, y (v) extender el análisis a 3D con estratigrafía compleja.
+
+\section*{Disponibilidad de datos y código}
+Los modelos de Slide2, los resultados exportados y los scripts de análisis de este trabajo están disponibles en el repositorio abierto \texttt{github.com/}\allowbreak\texttt{jarriagadat/}\allowbreak\texttt{DIG06-JIASC2026}.
+
+% =====================================================================
+\begin{thebibliography}{00}
+% Orden IEEE: por orden de primera cita en el texto.
+
+\bibitem{montecinos2003} A. Montecinos and P. Aceituno, ``Seasonality of the ENSO-related rainfall variability in central Chile and associated circulation anomalies,'' \emph{J. Climate}, vol. 16, no. 2, pp. 281--296, 2003, doi: 10.1175/1520-0442(2003)016<0281:SOTERR>2.0.CO;2.
+
+\bibitem{garreaud2017} R. D. Garreaud \emph{et al.}, ``The 2010--2015 megadrought in central Chile: Impacts on regional hydroclimate and vegetation,'' \emph{Hydrol. Earth Syst. Sci.}, vol. 21, no. 12, pp. 6307--6327, 2017, doi: 10.5194/hess-21-6307-2017.
+
+\bibitem{griffiths2007} D. V. Griffiths and G. A. Fenton, Eds., \emph{Probabilistic Methods in Geotechnical Engineering} (CISM Courses and Lectures 491). Vienna, Austria: Springer, 2007, doi: 10.1007/978-3-211-73366-0.
+
+\bibitem{lumb1966} P. Lumb, ``The variability of natural soils,'' \emph{Can. Geotech. J.}, vol. 3, no. 2, pp. 74--97, 1966, doi: 10.1139/t66-009.
+
+\bibitem{phoon1999} K.-K. Phoon and F. H. Kulhawy, ``Characterization of geotechnical variability,'' \emph{Can. Geotech. J.}, vol. 36, no. 4, pp. 612--624, 1999, doi: 10.1139/t99-038.
+
+\bibitem{hungr2014} O. Hungr, S. Leroueil, and L. Picarelli, ``The Varnes classification of landslide types, an update,'' \emph{Landslides}, vol. 11, no. 2, pp. 167--194, 2014, doi: 10.1007/s10346-013-0436-y.
+
+\bibitem{cabrera2026} L. Cabrera, A. Aguilar, P. Martínez-Yáñez, Á. Aravena, R. Garreaud, and S. Ruiz, ``Seismic signature and numerical modeling of the 2017 rainfall-induced landslide in Villa Santa Lucía (Patagonia), Chile,'' \emph{Seismol. Res. Lett.}, vol. 97, no. 4, pp. 2274--2289, 2026, doi: 10.1785/0220260020.
+
+\bibitem{griffiths2002} D. V. Griffiths, G. A. Fenton, and D. E. Tveten, ``Probabilistic geotechnical analysis: How difficult does it need to be?,'' in \emph{Proc. Int. Conf. Probabilistics in Geotechnics: Technical and Economic Risk Estimation}, R. Pöttler, H. Klapperich, and H. F. Schweiger, Eds. Graz, Austria: United Engineering Foundation, 2002, pp. 3--20.
+
+\bibitem{gilbert1997} R. B. Gilbert, ``Basic random variables,'' in \emph{Probabilistic Methods in Geotechnical Engineering}, G. A. Fenton, Ed. Workshop notes, ASCE GeoLogan'97 Conf., Logan, UT, USA, 1997, pp. 14--38.
+
+\bibitem{duncan1973} J. M. Duncan and A. L. Buchignani, ``Failure of underwater slope in San Francisco Bay,'' \emph{J. Soil Mech. Found. Div.}, vol. 99, no. 9, pp. 687--703, 1973.
+
+\bibitem{javankhoshdel2017} S. Javankhoshdel, N. Luo, and R. J. Bathurst, ``Probabilistic analysis of simple slopes with cohesive soil strength using RLEM and RFEM,'' \emph{Georisk}, vol. 11, no. 3, pp. 231--246, 2017, doi: 10.1080/17499518.2016.1235712.
+
+\bibitem{baecher2003} G. B. Baecher and J. T. Christian, \emph{Reliability and Statistics in Geotechnical Engineering}. Chichester, U.K.: Wiley, 2003.
+
+\bibitem{mckay1979} M. D. McKay, R. J. Beckman, and W. J. Conover, ``A comparison of three methods for selecting values of input variables in the analysis of output from a computer code,'' \emph{Technometrics}, vol. 21, no. 2, pp. 239--245, 1979.
+
+\bibitem{rocscience_slide2} Rocscience Inc., \emph{Slide2: 2D Limit Equilibrium Slope Stability Analysis -- Documentation}. Toronto, ON, Canada, 2026. [Online]. Available: https://www.rocscience.com/help/slide2
+
+\bibitem{cao2017} Z. Cao, Y. Wang, and D. Li, \emph{Probabilistic Approaches for Geotechnical Site Characterization and Slope Stability Analysis}. Berlin, Germany: Springer; Hangzhou, China: Zhejiang Univ. Press, 2017, doi: 10.1007/978-3-662-52914-0.
+
+\bibitem{griffiths2009} D. V. Griffiths, J. Huang, and G. A. Fenton, ``Influence of spatial variability on slope reliability using 2-D random fields,'' \emph{J. Geotech. Geoenviron. Eng.}, vol. 135, no. 10, pp. 1367--1378, 2009, doi: 10.1061/(ASCE)GT.1943-5606.0000099.
+
+\bibitem{krahn2004} J. Krahn, \emph{Stability Modeling with SLOPE/W: An Engineering Methodology}. Calgary, AB, Canada: GEO-SLOPE International Ltd., 2004.
+
+\bibitem{bishop1955} A. W. Bishop, ``The use of the slip circle in the stability analysis of slopes,'' \emph{Géotechnique}, vol. 5, no. 1, pp. 7--17, 1955.
+
+\bibitem{abramson2002} L. W. Abramson, T. S. Lee, S. Sharma, and G. M. Boyce, \emph{Slope Stability and Stabilization Methods}, 2nd ed. New York, NY, USA: Wiley, 2002.
+
+\bibitem{hynes1984} M. E. Hynes-Griffin and A. G. Franklin, ``Rationalizing the seismic coefficient method,'' U.S. Army Engineer Waterways Experiment Station, Vicksburg, MS, USA, Misc. Paper GL-84-13, 1984.
+
+\bibitem{kolmogorov1956} A. N. Kolmogorov, \emph{Foundations of the Theory of Probability}, 2nd English ed. New York, NY, USA: Chelsea, 1956.
+
+\bibitem{rebolledo2011} R. Rebolledo, ``Stochastic processes,'' in \emph{International Encyclopedia of Statistical Science}, M. Lovric, Ed. Berlin, Germany: Springer, 2011, doi: 10.1007/978-3-642-04898-2\_529.
+
+\bibitem{baecher1982} G. B. Baecher, ``Statistical methods in site characterization,'' in \emph{Updating Subsurface Samplings of Soils and Rocks and Their In-Situ Testing}, Engineering Foundation, Santa Barbara, CA, USA, 1982, pp. 463--492.
+
+\bibitem{wilson1927} E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \emph{J. Amer. Statist. Assoc.}, vol. 22, no. 158, pp. 209--212, 1927.
+
+\end{thebibliography}
+
+\EOD
+
+\end{document}
